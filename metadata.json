@@ -1,0 +1,6 @@
+{
+  "name": "Ezee Downloader",
+  "description": "Fast, mobile-friendly media downloader for videos, audio, and photos with quality and file-size selection, guest mode plus optional Google Sign-In cloud sync, and monetization-ready architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

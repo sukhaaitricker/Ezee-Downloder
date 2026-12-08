@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPlatform(val) {
+      return val is string && val in [
+        'INSTAGRAM',
+        'FACEBOOK',
+        'YOUTUBE',
+        'TIKTOK',
+        'WHATSAPP',
+        'THREADS',
+        'SNAPCHAT',
+        'DIRECT'
+      ];
+    }
+
+    function isValidMediaType(val) {
+      return val is string && val in ['VIDEO', 'AUDIO', 'IMAGE'];
+    }
+
+    function isValidDefaultQuality(val) {
+      return val is string && val in ['BEST', 'HD_1080', 'HD_720', 'SD_480', 'AUDIO_HIGH'];
+    }
+
+    function isValidThemeMode(val) {
+      return val is string && val in ['SYSTEM', 'LIGHT', 'DARK'];
+    }
+
+    function isValidCloudDownloadRecord(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.sourceUrl is string && data.sourceUrl.size() >= 1 && data.sourceUrl.size() <= 2048 &&
+             isValidPlatform(data.platform) &&
+             isValidMediaType(data.mediaType) &&
+             data.qualityLabel is string && data.qualityLabel.size() >= 1 && data.qualityLabel.size() <= 64 &&
+             data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 107374182400 &&
+             data.favorite is bool &&
+             (!('thumbnailUrl' in data) || data.thumbnailUrl == null || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 2048)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudBookmark(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.url is string && data.url.size() >= 1 && data.url.size() <= 2048 &&
+             isValidPlatform(data.platform) &&
+             isValidMediaType(data.preferredMediaType) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudPreferences(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             isValidDefaultQuality(data.defaultQuality) &&
+             data.wifiOnly is bool &&
+             isValidThemeMode(data.themeMode) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/history/{recordId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(recordId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'sourceUrl', 'platform', 'mediaType',
+                         'qualityLabel', 'fileSizeBytes', 'favorite', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'sourceUrl', 'platform', 'mediaType',
+                         'qualityLabel', 'fileSizeBytes', 'favorite', 'thumbnailUrl', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudDownloadRecord(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(recordId) &&
+                       isValidCloudDownloadRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['favorite', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'favorite', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+    }
+
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(bookmarkId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(bookmarkId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'url', 'platform', 'preferredMediaType', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'url', 'platform', 'preferredMediaType', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudBookmark(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(bookmarkId) &&
+                       isValidCloudBookmark(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'preferredMediaType', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(bookmarkId);
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isOwner(userId) && isValidId(userId) && prefId == 'settings';
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       prefId == 'settings' &&
+                       incoming().keys().hasAll([
+                         'userId', 'defaultQuality', 'wifiOnly', 'themeMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'defaultQuality', 'wifiOnly', 'themeMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCloudPreferences(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       prefId == 'settings' &&
+                       isValidCloudPreferences(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'defaultQuality', 'wifiOnly', 'themeMode', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId) && prefId == 'settings';
+    }
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "CloudDownloadRecord": {
+      "title": "CloudDownloadRecord",
+      "description": "Cloud-synced download history metadata for an authenticated user (local file URIs stay on-device in Room).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable media title (1-200 characters)."
+        },
+        "sourceUrl": {
+          "type": "string",
+          "description": "Original URL of the downloaded media (1-2048 characters)."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["INSTAGRAM", "FACEBOOK", "YOUTUBE", "TIKTOK", "WHATSAPP", "THREADS", "SNAPCHAT", "DIRECT"],
+          "description": "Detected source platform."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["VIDEO", "AUDIO", "IMAGE"],
+          "description": "Type of media downloaded."
+        },
+        "qualityLabel": {
+          "type": "string",
+          "description": "Selected quality label such as 1080p HD, 720p, 320kbps MP3, Original."
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "File size in bytes (non-negative)."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the user favorited this download record."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "description": "Optional remote thumbnail URL (0-2048 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and updates."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "sourceUrl",
+        "platform",
+        "mediaType",
+        "qualityLabel",
+        "fileSizeBytes",
+        "favorite",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudBookmark": {
+      "title": "CloudBookmark",
+      "description": "Cloud-synced saved link queued or bookmarked for later downloading.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "title": {
+          "type": "string",
+          "description": "Bookmark title (1-200 characters)."
+        },
+        "url": {
+          "type": "string",
+          "description": "Saved media URL (1-2048 characters)."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["INSTAGRAM", "FACEBOOK", "YOUTUBE", "TIKTOK", "WHATSAPP", "THREADS", "SNAPCHAT", "DIRECT"],
+          "description": "Detected source platform."
+        },
+        "preferredMediaType": {
+          "type": "string",
+          "enum": ["VIDEO", "AUDIO", "IMAGE"],
+          "description": "Preferred format when downloading this bookmark."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and updates."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "url",
+        "platform",
+        "preferredMediaType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudPreferences": {
+      "title": "CloudPreferences",
+      "description": "Cloud-synced download and appearance preferences for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "defaultQuality": {
+          "type": "string",
+          "enum": ["BEST", "HD_1080", "HD_720", "SD_480", "AUDIO_HIGH"],
+          "description": "Default quality preset."
+        },
+        "wifiOnly": {
+          "type": "boolean",
+          "description": "Restrict large downloads to Wi-Fi networks."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["SYSTEM", "LIGHT", "DARK"],
+          "description": "Preferred app theme mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and updates."
+        }
+      },
+      "required": [
+        "userId",
+        "defaultQuality",
+        "wifiOnly",
+        "themeMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/history/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/CloudDownloadRecord"
+      },
+      "description": "User-scoped cloud download history metadata synced when signed in with Google."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": {
+        "$ref": "#/entities/CloudBookmark"
+      },
+      "description": "User-scoped bookmarked media links synced across devices."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": {
+        "$ref": "#/entities/CloudPreferences"
+      },
+      "description": "User-scoped cloud preferences stored at fixed document ID 'settings'."
+    }
+  }
+}
